@@ -1,0 +1,28 @@
+# Git alias pack. Include it from ~/.gitconfig:
+#
+#   [include]
+#       path = ~/.config/git/aliases.gitconfig
+#
+# Run `git aliases` to list everything defined below.
+
+[alias]
+    # inspect
+    st = status -sb
+    br = branch -vv
+    lg = log --graph --oneline --decorate -20
+    ll = log --pretty=format:'%C(auto)%h %s (%an, %ar)' -15
+    last = log -1 HEAD --stat
+    who = shortlog -sn --no-merges
+    tags = tag -n1 --sort=-creatordate
+
+    # stage and commit
+    unstage = restore --staged
+    amend = commit --amend --no-edit
+    fixup = commit --amend --no-edit
+    wip = commit -am "wip"
+    undo = reset --soft HEAD~1
+
+    # remotes and stash
+    prune = fetch --prune
+    stash-all = stash push --include-untracked
+    aliases = config --get-regexp ^alias
