@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Pre-push guard: blocks force pushes and branch deletions that would
+# rewrite shared history. Reads the standard pre-push ref lines on stdin.
+set -euo pipefail
+
+ZERO="0000000000000000000000000000000000000000"
+PROTECTED="${GIT_GUARD_PROTECTED:-main master release/*}"
+
+usage() {
+  cat <<'EOF'
+usage: git-guard-push [--help]
+
+Reads pre-push ref lines from stdin and exits 1 when a push would
+force-rewrite or delete a protected branch.
+
+environment:
+  GIT_GUARD_PROTECTED  space separated patterns (default: main master release/*)
+  ALLOW_FORCE_PUSH     set to 1 to allow a deliberate rewrite
+EOF
+}
+
+is_protected() {
+  local branch=$1 pattern
+  for pattern in $PROTECTED; do
+    # shellcheck disable=SC2254
+    case $branch in
+      $pattern) return 0 ;;
+      $pattern/*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+check_ref() {
+  local local_sha=$1 remote_ref=$2 remote_sha=$3
+  local branch=${remote_ref#refs/heads/}
+
+  if [[ "$remote_sha" == "$ZERO" ]]; then
+    return 0
+  fi
+
+  if [[ "$local_sha" == "$ZERO" ]]; then
+    if is_protected "$branch"; then
+      printf 'git-guard-push: refusing to delete protected branch %s\n' "$branch" >&2
+      return 1
+    fi
+    return 0
+  fi
+
+  if git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    return 0
+  fi
+
+  if [[ "${ALLOW_FORCE_PUSH:-0}" == "1" ]]; then
+    printf 'git-guard-push: rewrite of %s allowed by ALLOW_FORCE_PUSH=1\n' "$branch" >&2
+    return 0
+  fi
+
+  if is_protected "$branch"; then
+    printf 'git-guard-push: refusing force push to protected branch %s\n' "$branch" >&2
+    printf 'git-guard-push: set ALLOW_FORCE_PUSH=1 for a deliberate rewrite\n' >&2
+    return 1
+  fi
+
+  printf 'git-guard-push: rewriting %s (branch is not protected)\n' "$branch" >&2
+  return 0
+}
+
+main() {
+  if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
+    return 0
+  fi
+  if [[ -t 0 ]]; then
+    usage >&2
+    return 2
+  fi
+
+  local status=0
+  local _local_ref local_sha remote_ref remote_sha
+  while read -r _local_ref local_sha remote_ref remote_sha; do
+    if [[ -z "${remote_ref:-}" ]]; then
+      continue
+    fi
+    if ! check_ref "$local_sha" "$remote_ref" "$remote_sha"; then
+      status=1
+    fi
+  done
+  return "$status"
+}
+
+main "$@"
