@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "source": "gitconfig.aliases",
+  "groups": [
+    {
+      "name": "inspect",
+      "aliases": [
+        { "name": "st", "command": "status -sb", "note": "short status with branch header" },
+        { "name": "br", "command": "branch -vv", "note": "branches with upstream tracking" },
+        { "name": "lg", "command": "log --graph --oneline --decorate -20", "note": "recent history graph" },
+        { "name": "who", "command": "shortlog -sn --no-merges", "note": "commit counts per author" }
+      ]
+    },
+    {
+      "name": "rewrite",
+      "aliases": [
+        { "name": "amend", "command": "commit --amend --no-edit", "note": "fold staged work into HEAD" },
+        { "name": "undo", "command": "reset --soft HEAD~1", "note": "keep changes, drop the commit" }
+      ]
+    }
+  ],
+  "guard": {
+    "script": "bin/git-guard-push",
+    "protected_default": ["main", "master", "release/*"],
+    "override_env": "ALLOW_FORCE_PUSH",
+    "exit_codes": {
+      "0": "allowed",
+      "1": "blocked",
+      "2": "usage"
+    }
+  }
+}
